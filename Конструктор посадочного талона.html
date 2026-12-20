@@ -182,6 +182,7 @@ $('pub').onclick=function(){
                 fetch(u, {method: 'POST', body: fd}).then(function(r){ return r.json(); }).then(function(res){
           if(!res.ok) alert('Ошибка Telegram: ' + res.description);
         });
+   }, 'image/png');
   };
   if(window.html2canvas){ go(); } else {
     var sc = document.createElement('script');
