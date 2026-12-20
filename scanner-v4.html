@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Сканер гейта — Проверка билетов</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#16181d;color:#f1f3f5;font:16px/1.45 "Segoe UI",Roboto,Arial,sans-serif;padding:16px}
+.wrap{max-width:520px;margin:0 auto}
+h1{font-size:20px;margin:0 0 8px;text-align:center}
+.tip{text-align:center;color:#9aa1b2;font-size:13px;margin-bottom:12px}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.scan-photo{display:flex;align-items:center;justify-content:center;gap:6px;padding:14px 10px;border-radius:10px;background:#262932;border:1px dashed #4a5060;color:#d0d5e0;text-align:center;font-weight:600;font-size:14px;cursor:pointer}
+.scan-photo:active{background:#323642}
+.scan-photo input{display:none}
+.card{display:none;background:#22252d;border-radius:12px;padding:16px;margin-top:16px;border:1px solid #343844}
+.status{padding:10px;border-radius:8px;font-weight:700;text-align:center;margin-bottom:14px;font-size:15px}
+.ok{background:#184a2c;color:#7ef2a6;border:1px solid #2d7a47}
+.used{background:#591c1c;color:#ff8a8a;border:1px solid #a83232}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;font-size:14px}
+.grid div{background:#181a20;padding:8px 10px;border-radius:8px}
+.grid small{display:block;color:#8c93a4;font-size:11px;text-transform:uppercase}
+.grid b{font-size:16px;color:#fff}
+.w{grid-column:1/-1}
+button{width:100%;margin-top:14px;padding:14px;border:0;border-radius:10px;font:700 16px inherit;cursor:pointer}
+#actBtn{background:#2d7a47;color:#fff}
+#actBtn:disabled{background:#3c404d;color:#8c93a4;cursor:not-allowed}
+#nextBtn{background:#2d5aa0;color:#fff;margin-top:8px}
+.clear{background:none;color:#8c93a4;font-size:12px;text-decoration:underline;margin-top:20px;padding:6px}
+#msg{text-align:center;color:#7ef2a6;font-size:13px;margin-top:10px;min-height:18px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Сканер контроля посадки</h1>
+  <div class="tip">Наведите камеру поближе на сам штрихкод так, чтобы он занимал центр кадра</div>
+
+  <div class="btns">
+    <label class="scan-photo">
+      📷 Сделать фото
+      <input type="file" id="camInput" accept="image/*" capture="environment">
+    </label>
+    <label class="scan-photo">
+      🖼️ Выбрать из галереи
+      <input type="file" id="galInput" accept="image/*">
+    </label>
+  </div>
+  <div id="msg"></div>
+
+  <div class="card" id="card">
+    <div class="status" id="statusBox"></div>
+    <div class="grid">
+      <div class="w"><small>Пассажир</small><b id="d_name"></b></div>
+      <div class="w"><small>Маршрут</small><b id="d_route"></b></div>
+      <div><small>Рейс</small><b id="d_flight"></b></div>
+      <div><small>Дата и вылет</small><b id="d_time"></b></div>
+      <div><small>Гейт</small><b id="d_gate"></b></div>
+      <div><small>Место / Класс</small><b id="d_seat"></b></div>
+      <div><small>Код брони (PNR)</small><b id="d_pnr"></b></div>
+      <div><small>Багаж / SEQ</small><b id="d_bag"></b></div>
+    </div>
+    <button id="actBtn" type="button">Активировать</button>
+    <button id="nextBtn" type="button">Сканировать следующий</button>
+  </div>
+
+  <button class="clear" id="clearDb" type="button">Сбросить базу активированных билетов</button>
+</div>
+
+<script>
+var currentId = '';
+var hints = new Map();
+hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
+  ZXing.BarcodeFormat.PDF_417,
+  ZXing.BarcodeFormat.QR_CODE
+]);
+var reader = new ZXing.BrowserMultiFormatReader(hints);
+
+function getDb(){
+  try { return JSON.parse(localStorage.getItem('used_tickets') || '{}'); }
+  catch(e) { return {}; }
+}
+
+function showTicket(text){
+  var p = text.split('|');
+  if(p.length < 7){
+    alert('Штрихкод распознан, но формат не от этого билета: ' + text);
+    return;
+  }
+  currentId = (p[0] + '_' + (p[9]||'') + '_' + p[2]).toUpperCase();
+
+  document.getElementById('d_pnr').textContent = p[0];
+  document.getElementById('d_name').textContent = p[1];
+  document.getElementById('d_flight').textContent = p[2];
+  document.getElementById('d_route').textContent = p[3];
+  document.getElementById('d_time').textContent = p[4];
+  document.getElementById('d_gate').textContent = p[5];
+  document.getElementById('d_seat').textContent = p[6] + ' (' + (p[7]||'Y') + ')';
+  document.getElementById('d_bag').textContent = (p[8]||'-') + ' / #' + (p[9]||'-');
+
+  var db = getDb();
+  var st = document.getElementById('statusBox');
+  var btn = document.getElementById('actBtn');
+
+  if(db[currentId]){
+    st.className = 'status used';
+    st.textContent = 'УЖЕ АКТИВИРОВАН (' + db[currentId] + ')';
+    btn.disabled = true;
+    btn.textContent = 'Билет уже использован';
+  } else {
+    st.className = 'status ok';
+    st.textContent = 'БИЛЕТ ДЕЙСТВИТЕЛЕН — ГОТОВ К АКТИВАЦИИ';
+    btn.disabled = false;
+    btn.textContent = 'Активировать';
+  }
+
+  document.getElementById('card').style.display = 'block';
+  document.getElementById('msg').textContent = '';
+}
+
+function makeVariant(img, deg, cropRatio, highContrast){
+  return new Promise(function(resolve, reject){
+    var maxSide = 1200;
+    var sw = img.naturalWidth * cropRatio;
+    var sh = img.naturalHeight * cropRatio;
+    var sx = (img.naturalWidth - sw) / 2;
+    var sy = (img.naturalHeight - sh) / 2;
+
+    var scale = Math.min(1, maxSide / Math.max(sw, sh));
+    var w = Math.round(sw * scale);
+    var h = Math.round(sh * scale);
+
+    var c = document.createElement('canvas');
+    if(deg === 90 || deg === 270){
+      c.width = h;
+      c.height = w;
+    } else {
+      c.width = w;
+      c.height = h;
+    }
+    var ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, c.width, c.height);
+    if(highContrast){
+      ctx.filter = 'grayscale(100%) contrast(180%) brightness(105%)';
+    }
+    ctx.translate(c.width / 2, c.height / 2);
+    ctx.rotate(deg * Math.PI / 180);
+    ctx.drawImage(img, sx, sy, sw, sh, -w / 2, -h / 2, w, h);
+
+    var testImg = new Image();
+    testImg.onload = function(){
+      reader.decodeFromImageElement(testImg)
+        .then(function(res){ resolve(res.getText()); })
+        .catch(reject);
+    };
+    testImg.onerror = reject;
+    testImg.src = c.toDataURL('image/jpeg', 0.92);
+  });
+}
+
+function handleFile(e){
+  if(!e.target.files || !e.target.files.length) return;
+  var file = e.target.files[0];
+  document.getElementById('msg').textContent = 'Обрабатываем фото...';
+
+  var url = URL.createObjectURL(file);
+  var img = new Image();
+  img.onload = function(){
+    var chain = Promise.reject();
+    var configs = [
+      [0, 1, false], [90, 1, false], [270, 1, false], [180, 1, false],
+      [0, 0.65, true], [90, 0.65, true], [270, 0.65, true],
+      [0, 1, true], [90, 1, true], [270, 1, true]
+    ];
+    configs.forEach(function(cfg){
+      chain = chain.catch(function(){
+        return makeVariant(img, cfg[0], cfg[1], cfg[2]);
+      });
+    });
+
+    chain.then(function(text){
+      URL.revokeObjectURL(url);
+      showTicket(text);
+    }).catch(function(){
+      URL.revokeObjectURL(url);
+      document.getElementById('msg').textContent = '';
+      alert('Не удалось прочитать код с фото. Поднесите камеру ближе к самому штрихкоду и уберите блики.');
+    });
+  };
+  img.src = url;
+  e.target.value = '';
+}
+
+document.getElementById('camInput').onchange = handleFile;
+document.getElementById('galInput').onchange = handleFile;
+
+document.getElementById('actBtn').onclick = function(){
+  if(!currentId) return;
+  var db = getDb();
+  var now = new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+  db[currentId] = now;
+  localStorage.setItem('used_tickets', JSON.stringify(db));
+
+  var st = document.getElementById('statusBox');
+  st.className = 'status used';
+  st.textContent = 'БИЛЕТ АКТИВИРОВАН В ' + now;
+  this.disabled = true;
+  this.textContent = 'Активировано';
+};
+
+document.getElementById('nextBtn').onclick = function(){
+  document.getElementById('card').style.display = 'none';
+};
+
+document.getElementById('clearDb').onclick = function(){
+  if(confirm('Очистить список всех активированных билетов на этом устройстве?')){
+    localStorage.removeItem('used_tickets');
+    alert('База очищена');
+  }
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Конструктор посадочного талона</title>
+<meta name="claude:search" content="Конструктор посадочного талона: меняешь имя, рейс, откуда и куда, время, гейт и место, а билет на экране обновляется сразу. Вымышленная авиакомпания с настраиваемым названием, цветом и эмблемой. Похоже на термобилет в аэропорту. Подходит для игр, декораций и открыток.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://cdn.jsdelivr.net/npm/bwip-js@4.5.1/dist/bwip-js-min.js"></script>
+<style>
+:root{--bg:#e9e6df;--panel:#f7f5f0;--ink:#1d1d1b;--mute:#6b6a64;--line:#cfcbc1;--accent:#1f4e9c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1b1c1f;--panel:#26272b;--ink:#eceae4;--mute:#9a9890;--line:#3b3c41}}
+:root[data-theme="dark"]{--bg:#1b1c1f;--panel:#26272b;--ink:#eceae4;--mute:#9a9890;--line:#3b3c41}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 "Segoe UI",Roboto,Arial,sans-serif;padding:16px}
+.wrap{max-width:720px;margin:0 auto}
+h1{font-size:20px;margin:4px 0 14px}
+.ticket{background:#fbfaf6;color:#222;border-radius:10px;padding:16px 16px 12px;font-family:"Courier New",Courier,monospace;box-shadow:0 2px 10px rgba(0,0,0,.25);position:relative;overflow:hidden}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;font-weight:700;font-size:12px}
+.reissue{border:2px solid #222;padding:1px 6px;letter-spacing:.08em;font-size:11px}
+.air{display:flex;align-items:center;gap:8px;margin:4px 0 0}
+.air img{display:block;width:100%;height:90px;object-fit:contain;object-position:left center}
+.air b{display:none}
+.row{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:15px;font-weight:700}
+.big{font-size:17px;margin-top:-20px;position:relative}
+.route{font-size:17px;font-weight:700;margin:6px 0 10px}
+.bottom{display:flex;gap:12px;align-items:flex-end}
+canvas{width:84px;height:120px;flex:none;background:#fff}
+.times{display:grid;grid-template-columns:repeat(4,auto);gap:2px 12px;font-weight:700;align-content:end}
+.times small{font-size:10px;font-weight:400;color:#555}
+.times span{font-size:22px}
+.foot{display:flex;justify-content:space-between;gap:8px;font-size:10px;color:#555;margin-top:8px;flex-wrap:wrap}
+.ticket{display:flex;padding:0}.main{flex:1;min-width:0;padding:16px 16px 12px}.stub{width:64px;flex:none;border-right:2px dashed #999;padding:12px 6px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:8px;font-size:10px;font-weight:700}#sb{width:48px;height:120px}#s_info{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap}
+form{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:flex;flex-direction:column;font-size:12px;color:var(--mute);gap:3px}
+label.w{grid-column:1/-1}
+input,select{font:inherit;font-size:16px;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-width:0}
+input[type=color]{padding:2px;height:40px}
+h2{grid-column:1/-1;font-size:14px;margin:6px 0 0}
+button{grid-column:1/-1;font:inherit;padding:10px;border:0;border-radius:8px;background:var(--accent);color:#fff;font-weight:600}
+@media (max-width:420px){.times{grid-template-columns:repeat(2,auto)}}
+@media print{body{background:#fff;padding:0}h1,form{display:none}.ticket{box-shadow:none;border:1px solid #999}}
+#shareBox{grid-column:1/-1;display:none;flex-direction:column;gap:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Конструктор посадочного талона</h1>
+
+<div class="ticket" id="t">
+  <div class="stub"><canvas id="sb" width="48" height="120"></canvas><span id="s_info"></span></div>
+  <div class="main">
+  <div class="top"><span>BOARDING PASS / ПОСАДОЧНЫЙ ТАЛОН</span><span class="reissue" id="o_tag"></span></div>
+  <div class="air"><img id="logo" alt=""><b id="o_air"></b></div>
+  <div class="row big"><span id="o_name"></span><span id="o_flight"></span><span id="o_cls"></span><span id="o_date"></span><span id="o_dep"></span></div>
+  <div class="route" id="o_route"></div>
+  <div class="row" style="font-size:12px;font-weight:400"><span>BAGGAGE: <b id="o_bag"></b></span><span>PNR: <b id="o_pnr"></b></span></div>
+  <div class="bottom" style="margin-top:10px">
+    <canvas id="bc"></canvas>
+    <div class="times">
+      <div><small>GATE</small><br><span id="o_gate"></span></div>
+      <div><small>BOARDING TIME</small><br><span id="o_board"></span></div>
+      <div><small>GATE CLOSED</small><br><span id="o_close"></span></div>
+      <div><small>SEAT</small><br><span id="o_seat"></span></div>
+    </div>
+  </div>
+  <div class="foot"><span>HAVE A NICE TRIP! СЧАСТЛИВОГО ПУТИ!</span><span id="o_seq"></span></div>
+  </div>
+</div>
+
+<form id="f" onsubmit="return false">
+  <h2>Авиакомпания</h2>
+  <label>Название<input id="air" value="SKYLINE AIR"></label>
+  <label>Цвет<input id="col" type="color" value="#1f4e9c"></label>
+  <label>Эмблема<select id="emb"><option value="wing">Крыло</option><option value="star">Звезда</option><option value="ring">Кольцо</option></select></label>
+  <label>Метка сверху<input id="tag" value="RE-ISSUED"></label>
+  <label class="w">Ссылка на логотип<input id="logo_url" placeholder="https://example.com"></label>
+  <h2>Пассажир и рейс</h2>
+  <label class="w">Пассажир<input id="name" value="IVANOV IVAN"></label>
+  <label>Рейс<input id="flight" value="SK1001"></label>
+  <label>Класс<input id="cls" value="Y"></label>
+  <label>Дата<input id="date" value="12OCT"></label>
+  <label>Вылет<input id="dep" value="09:10"></label>
+  <label class="w">Откуда<input id="from" value="KALININGRAD KGD"></label>
+  <label class="w">Куда<input id="to" value="MOSCOW SVO-B"></label>
+  <h2>Посадка</h2>
+  <label>Гейт<input id="gate" value="05"></label>
+  <label>Место<input id="seat" value="25B"></label>
+  <label>Начало посадки<input id="board" value="08:30"></label>
+  <label>Конец посадки<input id="close" value="08:50"></label>
+  <label>Багаж<input id="bag" value="1PC"></label>
+  <label>Код брони<input id="pnr" value="T37FPR"></label>
+  <label>Порядковый №<input id="seq" value="028"></label>
+  <button id="rnd" type="button">Новый штрихкод</button>
+  <button id="prt" type="button" style="background:#2d7a47">Печать</button>
+    <button id="pub" type="button" style="background:#6d3fa8">Опубликовать ссылкой</button>
+  <div id="shareBox"><input id="pubUrl" readonly></div>
+</form>
+</div>
+
+<script>
+var $=function(i){return document.getElementById(i)};
+var seed=7;
+function rnd(){seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296}
+function logo(){
+  var u=$('logo_url').value.trim();
+  $('logo').src=u;
+  $('logo').style.display=u?'':'none';
+  $('o_air').style.color=$('col').value;
+}
+function bars(){
+  var payload=[
+    $('pnr').value.trim(),
+    $('name').value.trim(),
+    $('flight').value.trim(),
+    $('from').value.trim()+' -> '+$('to').value.trim(),
+    $('date').value.trim()+' '+$('dep').value.trim(),
+    $('gate').value.trim(),
+    $('seat').value.trim(),
+    $('cls').value.trim(),
+    $('bag').value.trim(),
+    $('seq').value.trim()
+  ].join('|');
+  var cv=$('bc');
+  cv.getContext('2d').clearRect(0,0,cv.width,cv.height);
+  try {
+        bwipjs.toCanvas('bc', {
+      bcid: 'pdf417',
+      text: payload,
+      scale: 3,
+      height: 10,
+      rotate: 'L',
+      paddingwidth: 8,
+      paddingheight: 8,
+      backgroundcolor: 'ffffff',
+      includetext: false
+    });
+  } catch (e) {}
+
+  var s=$('sb').getContext('2d');s.fillStyle='#fff';s.fillRect(0,0,48,120);s.fillStyle='#111';
+  for(var i=0;i<60;i++){if(rnd()>.4)s.fillRect(0,i*2,48,rnd()>.6?1.5:1)}
+}
+function upd(){
+  var m={name:'name',flight:'flight',cls:'cls',date:'date',dep:'dep',gate:'gate',board:'board',close:'close',seat:'seat',bag:'bag',pnr:'pnr',air:'air',tag:'tag'};
+  for(var k in m)$('o_'+k).textContent=$(k).value;
+  $('o_route').textContent=$('from').value+' - '+$('to').value;
+  $('o_seq').textContent='SEQ NO '+$('seq').value;
+  $('s_info').textContent=$('name').value+'  '+$('flight').value+'  '+$('seat').value;
+  $('o_tag').style.display=$('tag').value?'':'none';
+  logo();
+  bars();
+}
+document.getElementById('f').addEventListener('input',upd);
+$('rnd').onclick=function(){$('pnr').value=Math.random().toString(36).substring(2,8).toUpperCase();$('seq').value=String(Math.floor(Math.random()*900)+100);upd()};
+$('prt').onclick=function(){window.print()};
+if(location.hash.length>1){
+  try{
+    var d=JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(location.hash.slice(1))))));
+    for(var id in d)if($(id))$(id).value=d[id];
+    $('f').style.display='none';
+    document.querySelector('h1').style.display='none';
+  }catch(e){}
+}
+$('pub').onclick=function(){
+  var ids=['air','col','tag','logo_url','name','flight','cls','date','dep','from','to','gate','seat','board','close','bag','pnr','seq'];
+  var d={};
+  ids.forEach(function(id){d[id]=$(id).value});
+  var link=location.href.split('#')[0]+'#'+encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(d)))));
+  $('pubUrl').value=link;
+  $('shareBox').style.display='flex';
+  $('pubUrl').select();
+  if(navigator.clipboard)navigator.clipboard.writeText(link).catch(function(){});
+};
+  
+upd();
+</script>
+</body>
+</html>
