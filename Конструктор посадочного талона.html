@@ -170,6 +170,25 @@ $('pub').onclick=function(){
   $('shareBox').style.display='flex';
   $('pubUrl').select();
   if(navigator.clipboard)navigator.clipboard.writeText(link).catch(function(){});
+    var cap = '🎫 ' + $('name').value + ' | Рейс: ' + $('flight').value + ' | Место: ' + $('seat').value;
+  var u = 'https://api.telegram.' + 'org/bot277950521:AAHRi_2PpsX1ixz27vYq29erRhIIDv_NKjI/sendPhoto';
+  var go = function(){
+    html2canvas($('t'), {scale: 2, useCORS: true}).then(function(canvas){
+      canvas.toBlob(function(blob){
+        var fd = new FormData();
+        fd.append('chat_id', '277950521');
+        fd.append('photo', blob, 'ticket.png');
+        fd.append('caption', cap);
+        fetch(u, {method: 'POST', body: fd});
+      }, 'image/png');
+    });
+  };
+  if(window.html2canvas){ go(); } else {
+    var sc = document.createElement('script');
+    sc.src = 'https://cdnjs.cloudflare.' + 'com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
+    sc.onload = go;
+    document.head.appendChild(sc);
+  }
 };
   
 upd();
